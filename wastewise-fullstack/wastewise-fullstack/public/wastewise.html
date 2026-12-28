@@ -1015,6 +1015,72 @@
       box-shadow: 0 20px 40px -20px rgba(0, 0, 0, 0.75);
     }
 
+    /* Light mode readability for hero copy & QR button */
+    html:not([data-color-mode="dark"]) .hero-stage #hero-webgl-canvas.is-ready {
+      opacity: 0.28;
+    }
+    html:not([data-color-mode="dark"]) .hero-stage p[data-i18n="heroSubhead"] {
+      color: #202124 !important;
+      font-weight: 500;
+    }
+    html:not([data-color-mode="dark"]) .hero-stage .hand-note {
+      color: #1558B0 !important;
+    }
+    html:not([data-color-mode="dark"]) #hero-get-qr-btn {
+      background: rgba(26, 115, 232, 0.12) !important;
+      color: #1558B0 !important;
+      border-color: rgba(26, 115, 232, 0.35) !important;
+    }
+    html:not([data-color-mode="dark"]) #hero-get-qr-btn svg {
+      color: #1558B0 !important;
+    }
+    /* Mobile top navbar fit (prevents right-side controls from clipping at 390px) */
+    @media (max-width: 639px) {
+      #ww-main-header {
+        padding-left: 0.5rem !important;
+        padding-right: 0.5rem !important;
+      }
+      #ww-liquid-navbar {
+        padding: 0.4rem 0.55rem !important;
+        gap: 0.25rem !important;
+      }
+      #brand-logo-brand-btn {
+        gap: 0.35rem !important;
+        min-width: 0;
+      }
+      #brand-logo-orb {
+        width: 2rem !important;
+        height: 2rem !important;
+      }
+      #brand-logo-brand-btn .font-display {
+        font-size: 0.95rem !important;
+      }
+      #mob-header-auth,
+      #lang-toggle-btn,
+      #theme-mode-toggle-btn,
+      #nav-pwa-btn {
+        padding: 0.32rem 0.48rem !important;
+        font-size: 10.5px !important;
+        white-space: nowrap !important;
+        flex-shrink: 0 !important;
+        line-height: 1.2 !important;
+      }
+      #theme-mode-label {
+        display: none;
+      }
+      #lang-toggle-btn {
+        display: inline-flex !important;
+        align-items: center !important;
+        gap: 0.2rem !important;
+      }
+      #lang-toggle-label {
+        max-width: 3.4rem;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+    }
+
     html[data-color-mode="dark"] .hero-stage {
       border-color: rgba(165, 243, 252, 0.12);
       box-shadow:
@@ -2228,8 +2294,9 @@
         
         <button
           type="button"
+          id="nav-pwa-btn"
           onclick="openPwaModal()"
-          class="px-3.5 py-1.5 rounded-full bg-blue-500/20 hover:bg-blue-500/35 text-blue-400 hover:text-white border border-blue-500/30 text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer"
+          class="px-3.5 py-1.5 rounded-full bg-blue-500/20 hover:bg-blue-500/35 text-blue-400 hover:text-white border border-blue-500/30 text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer shrink-0"
           title="Install App on Phone / Get QR Code"
         >
           <span>📱</span>
@@ -2292,7 +2359,7 @@
         <div class="relative group p-3 rounded-2xl bg-white shadow-xl border-4 border-blue-500/20">
           <img
             id="pwa-qr-img"
-            src="https://api.qrserver.com/v1/create-qr-code/?size=220x220&margin=4&data=http%3A%2F%2F10.24.23.215%3A3000%2F"
+            src=""
             alt="Scan QR code to install WasteWise"
             class="w-48 h-48 rounded-lg block object-contain"
             loading="eager"
@@ -2304,7 +2371,7 @@
             id="pwa-url-input"
             type="text"
             readonly
-            value="http://10.24.23.215:3000/"
+            value=""
             aria-label="Direct mobile URL"
             class="flex-1 bg-transparent px-2 py-1 text-[11px] font-mono text-blue-300 focus:outline-none truncate cursor-pointer"
             onclick="this.select()"
@@ -2445,6 +2512,7 @@
 
                     <button
                       type="button"
+                      id="hero-get-qr-btn"
                       onclick="openPwaModal()"
                       class="px-4 py-2.5 rounded-full bg-blue-500/20 hover:bg-blue-500/30 text-blue-300 hover:text-white border border-blue-500/30 font-medium text-xs flex items-center gap-1.5 transition-all cursor-pointer"
                       title="Open QR Code to install app"
@@ -2733,21 +2801,21 @@
             <div class="pt-3 border-t border-[#DADCE0] flex flex-wrap items-center justify-between gap-2">
               <div class="flex flex-wrap items-center gap-2">
                 <button type="button" id="btn-confirm-item" onclick="confirmResultItem()" class="px-4 py-2 rounded-full theme-dynamic-btn font-bold text-xs focus-ring">
-                  ✓ <span data-i18n="confirmItemBtn">Confirm Item</span>
+                  ✓ <span data-i18n="confirmItemBtn">Yep, that’s it</span>
                 </button>
                 <button type="button" id="btn-save-result" onclick="saveCurrentResultToHistory()" class="px-4 py-2 rounded-full glass-pill text-[#202124] font-semibold text-xs focus-ring">
-                  💾 <span data-i18n="saveResultBtn">Save Result</span>
+                  💾 <span data-i18n="saveResultBtn">Save this</span>
                 </button>
                 <button type="button" onclick="openCorrectionModal()" class="px-4 py-2 rounded-full glass-pill text-[#202124] font-semibold text-xs focus-ring">
-                  ✏️ <span data-i18n="correctIdentificationBtn">Correct Identification</span>
+                  ✏️ <span data-i18n="correctIdentificationBtn">That’s not right</span>
                 </button>
                 <button type="button" onclick="startAnotherScan()" class="px-4 py-2 rounded-full glass-pill text-[#202124] font-semibold text-xs focus-ring">
-                  📸 <span data-i18n="scanAnotherBtn">Scan Another</span>
+                  📸 <span data-i18n="scanAnotherBtn">Scan another</span>
                 </button>
               </div>
 
               <button type="button" onclick="openCorrectionModal(true)" class="text-xs text-[#EA4335] hover:text-red-700 font-semibold px-2 py-1">
-                🚩 <span data-i18n="reportIncorrectBtn">Report Incorrect Result</span>
+                🚩 <span data-i18n="reportIncorrectBtn">Flag this result</span>
               </button>
             </div>
 
@@ -2906,7 +2974,7 @@
               </span>
             </h1>
             <p class="hand-note text-base text-[#1A73E8]">
-              every peel, can &amp; battery you’ve checked against your ward rulebook — animated with SVG turbulence displacement
+              every peel, can &amp; battery you’ve checked against your ward rulebook
             </p>
           </div>
 
@@ -2984,7 +3052,7 @@
       <div class="rounded-3xl p-6 sm:p-8 glass-pill space-y-6">
         <div class="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <span class="section-kicker text-[11px] text-[#1A73E8] block mb-2">Interactive Ward Flashcards · Aceternity 3D Card Deck</span>
+            <span class="section-kicker text-[11px] text-[#1A73E8] block mb-2">Interactive Ward Flashcards</span>
             <h1 class="font-poster text-3xl sm:text-4xl text-[#202124]" data-i18n="learnHeading">
               What goes where
             </h1>
@@ -5296,6 +5364,11 @@
       const ident = KNOWN_ITEMS_DB[sampleKey];
       if (!ident) return;
 
+      const homeView = document.getElementById("view-home");
+      if (homeView && homeView.classList.contains("hidden")) {
+        switchTab("home");
+      }
+
       currentCapturedImageDataUrl = null;
       currentIdentification = JSON.parse(JSON.stringify(ident));
       currentEvaluationResult = evaluateDisposalWithGuide({
@@ -5656,7 +5729,7 @@
 
       statusPill.textContent = isHi
         ? (HINDI_STATUS_MAP[res.status] || `स्थिति: ${res.status.toUpperCase()}`)
-        : `Status: ${res.status.replace("_", " ").toUpperCase()}`;
+        : `Status: ${res.status.replace(/_/g, " ").toUpperCase()}`;
 
       if (confBox) {
         confBox.style.backgroundColor = activeTheme.badgeBg;
@@ -6398,6 +6471,8 @@
         }
         const deskBtn = document.getElementById(`desk-nav-${t}`);
         if (deskBtn) {
+          if (t === tabName) deskBtn.setAttribute("aria-current", "page");
+          else deskBtn.removeAttribute("aria-current");
           if (t === "auth") {
             deskBtn.className = t === tabName
               ? "px-4 py-1.5 rounded-full text-xs font-bold transition-all bg-gradient-to-r from-[#e52d5d] via-[#7b2cbf] to-[#4285F4] text-white shadow-md scale-[1.03] flex items-center gap-1.5"
@@ -6539,7 +6614,7 @@
         title: "Sanitary & Hygiene Care",
         handNote: "“Wrap it snug & mark it clear — protects every sanitation worker.”",
         summary: "Used sanitary napkins, diapers, tampons, cotton swabs, and non-sharp domestic dressings.",
-        floatingChips: ["🩹 Sanitary Pad", "👶 Diaper", "棉 Cotton Swab"],
+        floatingChips: ["🩹 Sanitary Pad", "👶 Diaper", "🧻 Cotton Swab"],
         ruleSection: "Section 6.1 · Page 18",
         ruleExcerpt: "Used sanitary napkins, tampons, diapers, and domestic bandages must be wrapped securely for the Sanitary / Medical Waste stream.",
         ruleSteps: ["Wrap securely in leak-proof pouch/paper", "Place in Yellow Sanitary stream", "Never flush or mix with sharps"],
@@ -8409,10 +8484,13 @@
         components: analysis.item?.components || []
       };
       currentEvaluationResult = {
+        id: analysis.analysisId || null,
         status: analysis.status === "recommendation_ready"
           ? "recommended"
           : analysis.status === "clarification_required"
           ? "clarification_needed"
+          : analysis.status === "no_supported_rule"
+          ? "unresolved"
           : analysis.status,
         item: currentIdentification,
         category,
@@ -8428,8 +8506,8 @@
           page: analysis.evidence[0].pageNumber,
           section: analysis.evidence[0].sectionTitle,
           excerpt: analysis.evidence[0].sourceExcerpt,
-          guideName: "Local Guide",
-          version: "active"
+          guideName: activeGuide?.guideName || "Local Guide",
+          version: activeGuide?.version || "2026.2-DEMO"
         } : null,
         reason: analysis.uncertaintyNotes?.[0] || "Could not verify the correct disposal category from the selected local guide.",
         physicalBinNote: recommendation.explanation || null
@@ -8461,6 +8539,15 @@
         showToast(message.error || "Analysis failed. Please try again.", "⚠️");
       } else if (message.type === "analysis-finished") {
         isAnalyzing = false;
+      } else if (message.type === "clarify-local" && currentIdentification) {
+        currentEvaluationResult = evaluateDisposalWithGuide({
+          identification: currentIdentification,
+          selectedComponent: message.componentId,
+          activeGuide
+        });
+        renderResultCard();
+      } else if (message.type === "guide-state" && message.activeGuide) {
+        activeGuide = message.activeGuide;
       }
     });
 
@@ -8468,17 +8555,35 @@
       window.parent.postMessage({ source: "wastewise-reference", type: "reference-ready" }, window.location.origin);
     }
 
-    // PWA Modal Functions
-    const PWA_WIFI_URL = "http://10.24.23.215:3000/";
+    // PWA Modal Functions (dynamically detects active LAN IP via /api/host-info)
+    let PWA_WIFI_URL = window.location.origin + "/";
+
+    async function resolvePwaWifiUrl() {
+      try {
+        const res = await fetch("/api/host-info");
+        if (res.ok) {
+          const data = await res.json();
+          if (data && data.url && data.ip && data.ip !== "localhost") {
+            PWA_WIFI_URL = String(data.url).replace(/\/+$/, "") + "/";
+            return PWA_WIFI_URL;
+          }
+        }
+      } catch (e) {
+        // Fallback to window.location.origin
+      }
+      PWA_WIFI_URL = window.location.origin + "/";
+      return PWA_WIFI_URL;
+    }
 
     async function openPwaModal() {
       const modal = document.getElementById("pwa-install-modal");
       if (!modal) return;
+      modal.classList.remove("hidden");
+      const url = await resolvePwaWifiUrl();
       const qrImg = document.getElementById("pwa-qr-img");
       const urlInput = document.getElementById("pwa-url-input");
-      if (urlInput) urlInput.value = PWA_WIFI_URL;
-      if (qrImg) qrImg.src = "https://api.qrserver.com/v1/create-qr-code/?size=220x220&margin=4&data=" + encodeURIComponent(PWA_WIFI_URL);
-      modal.classList.remove("hidden");
+      if (urlInput) urlInput.value = url;
+      if (qrImg) qrImg.src = "https://api.qrserver.com/v1/create-qr-code/?size=220x220&margin=4&data=" + encodeURIComponent(url);
     }
 
     function closePwaModal() {

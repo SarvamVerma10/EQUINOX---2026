@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
       <head>
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
@@ -18,21 +18,41 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <meta name="theme-color" content="#4285F4" />
         <link rel="apple-touch-icon" href="/icon-192.png" />
       </head>
-      <body className="antialiased">
+      <body className="antialiased" suppressHydrationWarning>
         {children}
-        <script
-          dangerouslySetInnerHTML={{
-            __html: `
-              if ('serviceWorker' in navigator) {
-                window.addEventListener('load', function() {
-                  navigator.serviceWorker.register('/service-worker.js', { scope: '/' })
-                    .then(function(reg) { console.log('[WasteWise SW] registered:', reg.scope); })
-                    .catch(function(err) { console.warn('[WasteWise SW] failed:', err); });
-                });
-              }
-            `
-          }}
-        />
+        {process.env.NODE_ENV === "production" ? (
+          <script
+            dangerouslySetInnerHTML={{
+              __html: `
+                if ('serviceWorker' in navigator) {
+                  window.addEventListener('load', function() {
+                    navigator.serviceWorker.register('/service-worker.js', { scope: '/' })
+                      .then(function(reg) { console.log('[WasteWise SW] registered:', reg.scope); })
+                      .catch(function(err) { console.warn('[WasteWise SW] failed:', err); });
+                  });
+                }
+              `
+            }}
+          />
+        ) : (
+          <script
+            dangerouslySetInnerHTML={{
+              __html: `
+                if ('serviceWorker' in navigator) {
+                  navigator.serviceWorker.getRegistrations().then(function(regs) {
+                    regs.forEach(function(reg) { reg.unregister(); });
+                  });
+                }
+                if ('caches' in window) {
+                  caches.keys().then(function(names) {
+                    names.filter(function(n) { return n.indexOf('wastewise-') === 0; })
+                      .forEach(function(n) { caches.delete(n); });
+                  });
+                }
+              `
+            }}
+          />
+        )}
       </body>
     </html>
   );

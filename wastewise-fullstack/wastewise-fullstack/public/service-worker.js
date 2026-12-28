@@ -8,7 +8,7 @@
  *   - NEVER intercept /api/* routes
  */
 
-const CACHE_NAME = 'wastewise-v5';
+const CACHE_NAME = 'wastewise-v6';
 const OFFLINE_URL = '/wastewise.html';
 
 /** Files to pre-cache on SW install */
@@ -62,8 +62,8 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(request.url);
 
-  // 2. NEVER intercept API routes (/api/*)
-  if (url.pathname.startsWith('/api/')) {
+  // 2. NEVER intercept API routes (/api/*) or Next.js internal dev/HMR/chunk requests (/_next/*)
+  if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/_next/')) {
     return;
   }
 

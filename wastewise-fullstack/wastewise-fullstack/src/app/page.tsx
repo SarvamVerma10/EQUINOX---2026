@@ -23,8 +23,7 @@ interface ReferenceMessage {
   [key: string]: unknown;
 }
 
-const frameUrl = '/wastewise.html?v=mobile-auth-btn-2026';
-const wifiUrl = 'http://10.24.23.215:3000/';
+const frameUrl = '/wastewise.html?v=mobile-auth-btn-2026-v2';
 
 /**
  * Robustly converts a Base64 data URL to a binary Blob in-memory.
@@ -53,11 +52,40 @@ export default function WasteWisePage() {
   const cameraRef = useRef<CameraUploadHandle>(null);
   const frameRef = useRef<HTMLIFrameElement>(null);
   const busyRef = useRef(false);
+  const [mounted, setMounted] = useState(false);
+  const [isDesktop, setIsDesktop] = useState(false);
+  const [wifiUrl, setWifiUrl] = useState('');
   const [busy, setBusy] = useState(false);
   const [showQrBadge, setShowQrBadge] = useState(true);
   const [copied, setCopied] = useState(false);
 
+  useEffect(() => {
+    setMounted(true);
+    const mq = window.matchMedia('(min-width: 768px)');
+    const syncViewport = () => setIsDesktop(mq.matches);
+    syncViewport();
+    mq.addEventListener?.('change', syncViewport);
+
+    const fallbackUrl = `${window.location.origin}/`;
+    setWifiUrl(fallbackUrl);
+    fetch('/api/host-info')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data?.url && data.ip && data.ip !== 'localhost') {
+          setWifiUrl(`${String(data.url).replace(/\/+$/, '')}/`);
+        }
+      })
+      .catch(() => {
+        // Keep origin fallback when host-info is unavailable
+      });
+
+    return () => mq.removeEventListener?.('change', syncViewport);
+  }, []);
+
+  const displayHost = wifiUrl.replace(/^https?:\/\//, '').replace(/\/$/, '');
+
   const handleCopy = () => {
+    if (!wifiUrl) return;
     navigator.clipboard.writeText(wifiUrl).then(() => {
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
@@ -95,8 +123,17 @@ export default function WasteWisePage() {
     }
     setAnalyzing(true);
     sendToReference('analysis-start');
-    await cameraRef.current?.analyzeText(query.trim(), label || query.trim());
-  }, [sendToReference, setAnalyzing]);
+    if (cameraRef.current) {
+      await cameraRef.current.analyzeText(query.trim(), label || query.trim());
+    } else {
+      try {
+        const result = await apiClient.analyzeText(query.trim(), { localityId: 'metro-central' });
+        handleAnalysisSuccess(result);
+      } catch (err: unknown) {
+        handleAnalysisError(err instanceof Error ? err : new Error(String(err)));
+      }
+    }
+  }, [handleAnalysisError, handleAnalysisSuccess, sendToReference, setAnalyzing]);
 
   const runImageAnalysis = useCallback(async (dataUrl: string, filename: string) => {
     if (busyRef.current) return;
@@ -105,15 +142,19 @@ export default function WasteWisePage() {
       const image = new File([blob], filename || 'wastewise-photo.jpg', {
         type: blob.type || 'image/jpeg'
       });
-      const uploader = cameraRef.current;
-      if (!uploader) throw new Error('The photo scanner is not ready yet.');
       setAnalyzing(true);
       sendToReference('analysis-start');
-      await uploader.analyzeImageFile(image);
+      const uploader = cameraRef.current;
+      if (uploader) {
+        await uploader.analyzeImageFile(image);
+      } else {
+        const result = await apiClient.analyzeImage(image, { localityId: 'metro-central' });
+        handleAnalysisSuccess(result);
+      }
     } catch (error) {
       handleAnalysisError(error instanceof Error ? error : new Error('Unable to analyze this photo.'));
     }
-  }, [handleAnalysisError, sendToReference, setAnalyzing]);
+  }, [handleAnalysisError, handleAnalysisSuccess, sendToReference, setAnalyzing]);
 
   const runGuideAction = useCallback(async (message: ReferenceMessage) => {
     const action = message.action === 'activate' ? 'activate' : 'preview';
@@ -202,6 +243,11 @@ export default function WasteWisePage() {
         break;
       case 'clarify-analysis': {
         if (typeof message.analysisId !== 'string' || typeof message.question !== 'string' || typeof message.answer !== 'string') break;
+        const isLocalNextAnalysis = message.analysisId === 'current' || message.analysisId.startsWith('analysis_');
+        if (isLocalNextAnalysis) {
+          sendToReference('clarify-local', { componentId: message.answer });
+          break;
+        }
         try {
           const result = await apiClient.clarifyAnalysis(message.analysisId, [
             { question: message.question, answer: message.answer }
@@ -214,12 +260,31 @@ export default function WasteWisePage() {
       }
       case 'correct-analysis': {
         if (typeof message.analysisId !== 'string' || !message.correction || typeof message.correction !== 'object') break;
+        const correction = message.correction as {
+          correctedItemName?: string;
+          correctedMaterial?: string;
+          correctedComponents?: Array<{ name: string; material: string }>;
+        };
+        const isLocalNextAnalysis = message.analysisId === 'current' || message.analysisId.startsWith('analysis_');
         try {
-          const correction = message.correction as {
-            correctedItemName?: string;
-            correctedComponents?: Array<{ name: string; material: string }>;
-          };
-          await apiClient.submitCorrection(message.analysisId, correction);
+          if (isLocalNextAnalysis) {
+            await fetch('/api/corrections', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                record: {
+                  id: message.analysisId,
+                  item: { name: correction.correctedItemName || 'Corrected item', material: correction.correctedMaterial || 'Unknown' }
+                },
+                correctionInput: {
+                  correctedItemName: correction.correctedItemName,
+                  correctedMaterial: correction.correctedMaterial
+                }
+              })
+            }).catch(() => null);
+          } else {
+            await apiClient.submitCorrection(message.analysisId, correction);
+          }
           sendToReference('correction-result', { correction });
         } catch (error) {
           sendToReference('correction-result', {
@@ -261,23 +326,23 @@ export default function WasteWisePage() {
         style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', border: 0 }}
       />
 
-      {/* Floating QR Code Badge for Laptop / Desktop Screen */}
-      {showQrBadge && (
+      {/* Floating QR Code Badge — Desktop Only (>=768px) so it never covers mobile bottom nav */}
+      {mounted && isDesktop && wifiUrl && showQrBadge && (
         <aside
           aria-label="Scan QR to open on mobile"
           style={{
             position: 'fixed',
-            bottom: '24px',
-            right: '24px',
+            bottom: '16px',
+            right: '16px',
             zIndex: 99999,
             display: 'flex',
             alignItems: 'center',
-            gap: '12px',
-            background: 'linear-gradient(135deg, rgba(15, 20, 32, 0.97) 0%, rgba(20, 28, 45, 0.97) 100%)',
+            gap: '10px',
+            background: 'linear-gradient(135deg, rgba(15, 20, 32, 0.96) 0%, rgba(20, 28, 45, 0.96) 100%)',
             border: '1px solid rgba(66, 133, 244, 0.45)',
-            boxShadow: '0 12px 45px rgba(0, 0, 0, 0.85), 0 0 30px rgba(66, 133, 244, 0.25)',
-            borderRadius: '24px',
-            padding: '10px 14px 10px 10px',
+            boxShadow: '0 10px 32px rgba(0, 0, 0, 0.7), 0 0 22px rgba(66, 133, 244, 0.2)',
+            borderRadius: '20px',
+            padding: '8px 12px 8px 8px',
             backdropFilter: 'blur(16px)',
             color: '#ffffff',
             fontFamily: 'system-ui, -apple-system, sans-serif'
@@ -286,8 +351,8 @@ export default function WasteWisePage() {
           <div
             style={{
               background: '#ffffff',
-              padding: '6px',
-              borderRadius: '16px',
+              padding: '4px',
+              borderRadius: '12px',
               boxShadow: '0 4px 12px rgba(0, 0, 0, 0.3)',
               display: 'flex',
               alignItems: 'center',
@@ -295,36 +360,36 @@ export default function WasteWisePage() {
             }}
           >
             <img
-              src={`https://api.qrserver.com/v1/create-qr-code/?size=160x160&margin=2&data=${encodeURIComponent(wifiUrl)}`}
+              src={`https://api.qrserver.com/v1/create-qr-code/?size=140x140&margin=2&data=${encodeURIComponent(wifiUrl)}`}
               alt="Scan QR code with phone"
-              width={78}
-              height={78}
-              style={{ borderRadius: '10px', display: 'block' }}
+              width={60}
+              height={60}
+              style={{ borderRadius: '8px', display: 'block' }}
             />
           </div>
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '3px', minWidth: '145px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', fontSize: '10px', fontWeight: 800, textTransform: 'uppercase', color: '#4285F4', letterSpacing: '0.06em' }}>
-                <span style={{ width: '7px', height: '7px', borderRadius: '50%', background: '#34A853', display: 'inline-block' }} />
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', minWidth: '132px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px' }}>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', fontSize: '9px', fontWeight: 800, textTransform: 'uppercase', color: '#4285F4', letterSpacing: '0.06em' }}>
+                <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: '#34A853', display: 'inline-block' }} />
                 Mobile Scanner
               </span>
               <button
                 type="button"
                 onClick={() => setShowQrBadge(false)}
-                title="Dismiss"
+                title="Minimize QR badge"
                 style={{
                   background: 'rgba(255, 255, 255, 0.1)',
                   border: 0,
                   color: '#94A3B8',
                   borderRadius: '50%',
-                  width: '20px',
-                  height: '20px',
+                  width: '18px',
+                  height: '18px',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
                   cursor: 'pointer',
-                  fontSize: '11px',
+                  fontSize: '10px',
                   lineHeight: 1
                 }}
               >
@@ -332,13 +397,13 @@ export default function WasteWisePage() {
               </button>
             </div>
 
-            <span style={{ fontSize: '13px', fontWeight: 700, color: '#F3F4F8', lineHeight: 1.2 }}>
+            <span style={{ fontSize: '12px', fontWeight: 700, color: '#F3F4F8', lineHeight: 1.2 }}>
               📱 Scan with Phone
             </span>
 
             <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginTop: '2px' }}>
-              <span style={{ fontSize: '11px', fontFamily: 'monospace', color: '#93C5FD' }}>
-                10.24.23.215:3000
+              <span style={{ fontSize: '10px', fontFamily: 'monospace', color: '#93C5FD' }}>
+                {displayHost}
               </span>
               <button
                 type="button"
@@ -348,8 +413,8 @@ export default function WasteWisePage() {
                   border: '1px solid rgba(66, 133, 244, 0.3)',
                   color: copied ? '#86EFAC' : '#93C5FD',
                   borderRadius: '6px',
-                  padding: '2px 7px',
-                  fontSize: '10px',
+                  padding: '2px 6px',
+                  fontSize: '9px',
                   fontWeight: 600,
                   cursor: 'pointer'
                 }}
@@ -360,31 +425,61 @@ export default function WasteWisePage() {
           </div>
         </aside>
       )}
-
-      <div
-        aria-hidden="true"
-        style={{
-          position: 'fixed',
-          left: '-10000px',
-          top: 0,
-          width: 1,
-          height: 1,
-          overflow: 'hidden',
-          visibility: 'hidden'
-        }}
-      >
-        <CameraUpload
-          ref={cameraRef}
-          localityId="metro-central"
-          onAnalysisStart={() => {
-            busyRef.current = true;
-            setBusy(true);
+      {mounted && isDesktop && wifiUrl && !showQrBadge && (
+        <button
+          type="button"
+          onClick={() => setShowQrBadge(true)}
+          title="Show Phone QR Code"
+          style={{
+            position: 'fixed',
+            bottom: '16px',
+            right: '16px',
+            zIndex: 99999,
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '6px',
+            padding: '8px 12px',
+            borderRadius: '9999px',
+            background: 'rgba(15, 20, 32, 0.92)',
+            border: '1px solid rgba(66, 133, 244, 0.45)',
+            color: '#93C5FD',
+            fontSize: '11px',
+            fontWeight: 700,
+            cursor: 'pointer',
+            boxShadow: '0 8px 24px rgba(0, 0, 0, 0.5)',
+            backdropFilter: 'blur(12px)'
           }}
-          onAnalysisSuccess={handleAnalysisSuccess}
-          onError={handleAnalysisError}
-          isLoading={busy}
-        />
-      </div>
+        >
+          📱 Phone QR
+        </button>
+      )}
+
+      {mounted && (
+        <div
+          aria-hidden="true"
+          style={{
+            position: 'fixed',
+            left: '-10000px',
+            top: 0,
+            width: 1,
+            height: 1,
+            overflow: 'hidden',
+            visibility: 'hidden'
+          }}
+        >
+          <CameraUpload
+            ref={cameraRef}
+            localityId="metro-central"
+            onAnalysisStart={() => {
+              busyRef.current = true;
+              setBusy(true);
+            }}
+            onAnalysisSuccess={handleAnalysisSuccess}
+            onError={handleAnalysisError}
+            isLoading={busy}
+          />
+        </div>
+      )}
     </main>
   );
 }
